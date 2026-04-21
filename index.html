@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expression Tree Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&family=Mulish:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #10121a;
+  --surface: #161922;
+  --surface2: #1e2130;
+  --border: #2a2f45;
+  --border2: #353c58;
+  --text: #dde2f0;
+  --muted: #6b748f;
+  --mono: 'JetBrains Mono', monospace;
+  --head: 'Syne', sans-serif;
+  --body: 'Mulish', sans-serif;
+  --red:    #e05c6b;
+  --blue:   #5b9cf6;
+  --green:  #56d4a0;
+  --orange: #f0a050;
+  --purple: #a78bfa;
+  --op-fill:   #e05c6b;
+  --num-fill:  #1e2130;
+  --num-stroke:#5b9cf6;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:var(--body); min-height:100vh; }
+
+/* HEADER */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:1rem 2rem; border-bottom:1px solid var(--border);
+  background:var(--surface); flex-wrap:wrap; gap:.8rem;
+}
+.logo { font-family:var(--head); font-size:1.4rem; font-weight:800; letter-spacing:.03em; }
+.logo em { color:var(--red); font-style:normal; }
+.header-right { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; }
+.complexity-wrap { font-family:var(--mono); font-size:.72rem; color:var(--muted); display:flex; align-items:center; gap:.5rem; }
+select {
+  background:var(--surface2); border:1px solid var(--border2);
+  color:var(--text); font-family:var(--mono); font-size:.72rem;
+  padding:.4rem .7rem; border-radius:4px; cursor:pointer;
+}
+select:focus { outline:none; border-color:var(--red); }
+.gen-btn {
+  font-family:var(--head); font-size:.95rem; font-weight:700;
+  letter-spacing:.06em; padding:.55rem 1.4rem;
+  background:var(--red); color:#fff; border:none;
+  border-radius:4px; cursor:pointer;
+  box-shadow:0 0 20px rgba(224,92,107,.25);
+  transition:box-shadow .2s, transform .15s;
+}
+.gen-btn:hover { box-shadow:0 0 30px rgba(224,92,107,.5); transform:translateY(-1px); }
+.gen-btn:active { transform:translateY(0); }
+
+/* LAYOUT */
+.page { max-width:1080px; margin:0 auto; padding:1.6rem 1.6rem 3rem; }
+
+/* STEP CARDS */
+.step {
+  border:1px solid var(--border); border-radius:8px;
+  overflow:hidden; margin-bottom:1.4rem;
+  background:var(--surface);
+  animation:fadeUp .35s ease both;
+}
+.step:nth-child(1){animation-delay:.00s}
+.step:nth-child(2){animation-delay:.07s}
+.step:nth-child(3){animation-delay:.14s}
+.step:nth-child(4){animation-delay:.21s}
+.step:nth-child(5){animation-delay:.28s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+.step-head {
+  display:flex; align-items:center; gap:.9rem;
+  padding:.85rem 1.3rem; border-bottom:1px solid var(--border);
+  background:var(--surface2);
+}
+.step-n {
+  font-family:var(--mono); font-size:.72rem; font-weight:700;
+  padding:.25rem .6rem; border-radius:4px; letter-spacing:.1em; flex-shrink:0;
+}
+.n1{background:rgba(224,92,107,.18);color:var(--red);}
+.n2{background:rgba(91,156,246,.18);color:var(--blue);}
+.n3{background:rgba(86,212,160,.18);color:var(--green);}
+.n4{background:rgba(167,139,250,.18);color:var(--purple);}
+.n5{background:rgba(240,160,80,.18);color:var(--orange);}
+.step-title { font-family:var(--head); font-size:1.05rem; font-weight:700; flex:1; }
+.step-tag { font-family:var(--mono); font-size:.62rem; letter-spacing:.12em; padding:.2rem .55rem; border-radius:3px; border:1px solid var(--border2); color:var(--muted); }
+.step-body { padding:1.3rem; }
+
+/* INFIX BOX */
+.infix-box {
+  background:var(--surface2); border:1px solid var(--border2);
+  border-radius:6px; padding:1rem 1.3rem;
+  font-family:var(--mono); font-size:1.5rem; line-height:1.4;
+  min-height:3.8rem; display:flex; align-items:center; flex-wrap:wrap; gap:.15rem;
+}
+.tok-num   { color:var(--blue); font-weight:700; }
+.tok-op    { color:var(--red);  font-weight:700; }
+.tok-paren { color:var(--muted); }
+.ph { color:var(--border2); font-size:.9rem; font-style:italic; }
+
+/* NOTATION ROW */
+.notation-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.2rem; }
+.nbox { background:var(--surface2); border:1px solid var(--border2); border-radius:6px; padding:.9rem 1.1rem; }
+.nbox-label { font-family:var(--mono); font-size:.62rem; letter-spacing:.14em; text-transform:uppercase; margin-bottom:.45rem; }
+.nbox-label.pre  { color:var(--red); }
+.nbox-label.post { color:var(--green); }
+.nbox-val { font-family:var(--mono); font-size:1rem; min-height:1.6rem; display:flex; align-items:center; flex-wrap:wrap; gap:.12rem; }
+
+/* HOW-TO */
+.how-title { font-family:var(--mono); font-size:.65rem; letter-spacing:.13em; color:var(--muted); text-transform:uppercase; margin-bottom:.6rem; }
+.how-block { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.how-col { background:var(--surface2); border:1px solid var(--border2); border-radius:6px; overflow:hidden; }
+.how-col-head { font-family:var(--mono); font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; padding:.5rem .9rem; border-bottom:1px solid var(--border); }
+.how-col-head.pre-head  { color:var(--red);   background:rgba(224,92,107,.08); }
+.how-col-head.post-head { color:var(--green); background:rgba(86,212,160,.08); }
+.how-steps { padding:.6rem .9rem; display:flex; flex-direction:column; gap:.35rem; }
+.how-step {
+  font-family:var(--mono); font-size:.77rem; color:var(--muted);
+  display:flex; gap:.5rem; align-items:flex-start;
+  animation:popL .25s ease both;
+}
+@keyframes popL{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.how-step b { color:var(--text); }
+.how-arrow { flex-shrink:0; font-weight:700; }
+
+/* TRAVERSAL */
+.trav-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.8rem; }
+.trav-card { background:var(--surface2); border:1px solid var(--border2); border-radius:6px; padding:.9rem 1rem; }
+.trav-label { font-family:var(--mono); font-size:.62rem; letter-spacing:.13em; text-transform:uppercase; margin-bottom:.5rem; }
+.trav-label.pre  { color:var(--red); }
+.trav-label.in   { color:var(--blue); }
+.trav-label.post { color:var(--green); }
+.trav-seq { display:flex; flex-wrap:wrap; gap:.3rem; min-height:1.8rem; align-items:center; }
+.trav-tok { font-family:var(--mono); font-size:.82rem; padding:.18rem .45rem; border-radius:3px; animation:popTok .2s ease both; }
+@keyframes popTok{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+.trav-tok.op  { background:rgba(224,92,107,.18); color:var(--red); }
+.trav-tok.num { background:rgba(91,156,246,.15); color:var(--blue); }
+.trav-note { font-family:var(--mono); font-size:.68rem; color:var(--muted); margin-top:.5rem; padding-top:.45rem; border-top:1px solid var(--border); }
+
+/* CANVAS */
+.canvas-wrap {
+  background:var(--surface2); border:1px solid var(--border2);
+  border-radius:6px; overflow-x:auto; min-height:180px;
+  display:flex; justify-content:center; align-items:flex-start; padding:1rem .5rem;
+}
+.canvas-wrap svg { display:block; overflow:visible; }
+
+/* SVG — expr tree */
+.e-edge  { stroke:var(--border2); stroke-width:2; }
+.e-op-c  { fill:var(--op-fill); }
+.e-num-c { fill:var(--num-fill); stroke:var(--num-stroke); stroke-width:2.5; }
+.e-op-t  { font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px; fill:#fff; }
+.e-num-t { font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; fill:var(--blue); }
+.e-lbl   { font-family:'JetBrains Mono',monospace; font-size:9px; fill:var(--muted); }
+
+/* SVG — syntax tree */
+.s-edge  { stroke:var(--border2); stroke-width:1.5; stroke-dasharray:5 3; }
+.s-op-t  { font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; fill:#fff; }
+.s-num-t { font-family:'JetBrains Mono',monospace; font-weight:700; font-size:12px; fill:var(--blue); }
+.s-sub-t { font-family:'JetBrains Mono',monospace; font-size:8px; fill:var(--muted); }
+
+/* LEGEND */
+.legend { display:flex; gap:1.2rem; flex-wrap:wrap; margin-top:.8rem; font-family:var(--mono); font-size:.72rem; color:var(--muted); }
+.leg { display:flex; align-items:center; gap:.4rem; }
+.leg-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+.leg-sq  { width:12px; height:12px; border-radius:2px; flex-shrink:0; }
+
+/* NOTE */
+.note {
+  margin-top:.9rem; font-family:var(--mono); font-size:.75rem;
+  color:var(--muted); padding:.65rem .9rem;
+  border-left:3px solid var(--border2);
+  background:rgba(255,255,255,.02); border-radius:0 4px 4px 0;
+}
+.note b { color:var(--text); }
+
+@media(max-width:640px){
+  .notation-row,.how-block,.trav-grid{ grid-template-columns:1fr; }
+  .infix-box{ font-size:1.1rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Expr<em>Tree</em> <span style="color:var(--muted);font-weight:400;font-size:1rem">Generator</span></div>
+  <div class="header-right">
+    <div class="complexity-wrap">
+      Complexity:
+      <select id="complexity">
+        <option value="simple">Simple (2 ops)</option>
+        <option value="medium" selected>Medium (3 ops)</option>
+        <option value="complex">Complex (4 ops)</option>
+      </select>
+    </div>
+    <button class="gen-btn" onclick="generate()">⟳ Generate</button>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- STEP 1: INFIX -->
+  <div class="step">
+    <div class="step-head">
+      <span class="step-n n1">STEP 01</span>
+      <span class="step-title">Random Infix Expression</span>
+      <span class="step-tag">INFIX</span>
+    </div>
+    <div class="step-body">
+      <div class="infix-box" id="infixBox">
+        <span class="ph">Click Generate to create a random expression</span>
+      </div>
+      <div class="note" style="margin-top:.8rem">
+        <b>Infix</b> — operator placed <b>between</b> operands. Humans read this naturally but computers need explicit precedence rules and parentheses.
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: PREFIX & POSTFIX -->
+  <div class="step">
+    <div class="step-head">
+      <span class="step-n n2">STEP 02</span>
+      <span class="step-title">Prefix &amp; Postfix</span>
+      <span class="step-tag">CONVERSION</span>
+    </div>
+    <div class="step-body">
+      <div class="notation-row">
+        <div class="nbox">
+          <div class="nbox-label pre">Prefix (Polish Notation)</div>
+          <div class="nbox-val" id="prefVal"><span class="ph" style="font-size:.8rem">—</span></div>
+        </div>
+        <div class="nbox">
+          <div class="nbox-label post">Postfix (Reverse Polish)</div>
+          <div class="nbox-val" id="postVal"><span class="ph" style="font-size:.8rem">—</span></div>
+        </div>
+      </div>
+      <div class="how-title">How the infix becomes prefix &amp; postfix:</div>
+      <div class="how-block">
+        <div class="how-col">
+          <div class="how-col-head pre-head">→ Infix to Prefix</div>
+          <div class="how-steps" id="preSteps">
+            <div class="how-step"><span class="how-arrow" style="color:var(--red)">·</span><span>Generate an expression first</span></div>
+          </div>
+        </div>
+        <div class="how-col">
+          <div class="how-col-head post-head">→ Infix to Postfix</div>
+          <div class="how-steps" id="postSteps">
+            <div class="how-step"><span class="how-arrow" style="color:var(--green)">·</span><span>Generate an expression first</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: SYNTAX TREE -->
+  <div class="step">
+    <div class="step-head">
+      <span class="step-n n3">STEP 03</span>
+      <span class="step-title">Syntax Tree (AST)</span>
+      <span class="step-tag">SYNTAX TREE</span>
+    </div>
+    <div class="step-body">
+      <div class="canvas-wrap" id="synWrap">
+        <div class="ph" style="margin:auto;padding:3rem;font-family:var(--mono);font-size:.85rem;color:var(--border2);font-style:italic">Generate an expression to see its syntax tree</div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-sq" style="background:var(--red)"></div>Operator node (BinaryExpr)</div>
+        <div class="leg"><div class="leg-sq" style="background:var(--surface2);border:2px solid var(--blue)"></div>Operand node (NumLiteral)</div>
+      </div>
+      <div class="note">
+        A <b>Syntax Tree</b> (AST) shows the <b>grammatical structure</b> using labeled rectangular nodes. Dashed lines connect parent operators to child operands.
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: BINARY EXPRESSION TREE -->
+  <div class="step">
+    <div class="step-head">
+      <span class="step-n n4">STEP 04</span>
+      <span class="step-title">Binary Expression Tree</span>
+      <span class="step-tag">EXPR TREE</span>
+    </div>
+    <div class="step-body">
+      <div class="canvas-wrap" id="exprWrap">
+        <div class="ph" style="margin:auto;padding:3rem;font-family:var(--mono);font-size:.85rem;color:var(--border2);font-style:italic">Generate an expression to see its binary expression tree</div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>Operator (internal node)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--surface2);border:2px solid var(--blue)"></div>Operand (leaf node)</div>
+        <div class="leg"><span style="color:var(--muted);font-size:.72rem">L / R = left or right child</span></div>
+      </div>
+      <div class="note">
+        <b>Operators</b> sit at internal nodes. <b>Operands</b> sit at leaf nodes. The tree structure naturally encodes operator precedence — no parentheses needed.
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5: TRAVERSALS -->
+  <div class="step">
+    <div class="step-head">
+      <span class="step-n n5">STEP 05</span>
+      <span class="step-title">Tree Traversals</span>
+      <span class="step-tag">INORDER · PREORDER · POSTORDER</span>
+    </div>
+    <div class="step-body">
+      <div class="trav-grid">
+        <div class="trav-card">
+          <div class="trav-label pre">Preorder (Root→L→R)</div>
+          <div class="trav-seq" id="travPre"><span class="ph" style="font-size:.8rem">—</span></div>
+          <div class="trav-note">= Prefix notation</div>
+        </div>
+        <div class="trav-card">
+          <div class="trav-label in">Inorder (L→Root→R)</div>
+          <div class="trav-seq" id="travIn"><span class="ph" style="font-size:.8rem">—</span></div>
+          <div class="trav-note">= Infix notation</div>
+        </div>
+        <div class="trav-card">
+          <div class="trav-label post">Postorder (L→R→Root)</div>
+          <div class="trav-seq" id="travPost"><span class="ph" style="font-size:.8rem">—</span></div>
+          <div class="trav-note">= Postfix notation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ═══════════════════════════════
+//  CORE HELPERS
+// ═══════════════════════════════
+const OPS  = ['+','-','*','/'];
+const PREC = {'+':1,'-':1,'*':2,'/':2};
+
+const ri  = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const rOp = ()    => OPS[ri(0,3)];
+const rNum= ()    => ri(1,12);
+
+// ── Build AST ──
+function buildTree(depth){
+  if(depth===0) return {type:'num',val:rNum()};
+  return {type:'op',val:rOp(),left:buildTree(depth-1),right:buildTree(depth-1)};
+}
+function makeAST(complexity){
+  const d={simple:1,medium:2,complex:3}[complexity]||2;
+  return buildTree(d);
+}
+
+// ── AST → notation arrays / strings ──
+function toInfix(n){
+  if(n.type==='num') return String(n.val);
+  const l=toInfix(n.left), r=toInfix(n.right);
+  const lp = n.left.type==='op'  && PREC[n.left.val]  < PREC[n.val];
+  const rp = n.right.type==='op' && PREC[n.right.val] <= PREC[n.val] && (n.val==='-'||n.val==='/');
+  return `${lp?'('+l+')':l} ${n.val} ${rp?'('+r+')':r}`;
+}
+function toPrefix(n){
+  if(n.type==='num') return [String(n.val)];
+  return [n.val, ...toPrefix(n.left), ...toPrefix(n.right)];
+}
+function toPostfix(n){
+  if(n.type==='num') return [String(n.val)];
+  return [...toPostfix(n.left), ...toPostfix(n.right), n.val];
+}
+function toInorder(n){
+  if(n.type==='num') return [String(n.val)];
+  return [...toInorder(n.left), n.val, ...toInorder(n.right)];
+}
+
+// ── Coloured token HTML ──
+function tokSpans(arr){
+  return arr.map(t=>`<span class="${/\d+/.test(t)?'tok-num':'tok-op'}">${t}</span>`).join(' ');
+}
+function tokInfix(str){
+  return (str.match(/\d+|[+\-*/()]/g)||[]).map(t=>{
+    if(/\d+/.test(t))  return `<span class="tok-num">${t}</span>`;
+    if('+-*/'.includes(t)) return `<span class="tok-op">${t}</span>`;
+    return `<span class="tok-paren">${t}</span>`;
+  }).join(' ');
+}
+function travToks(arr){
+  return arr.map((t,i)=>`<span class="trav-tok ${/\d+/.test(t)?'num':'op'}" style="animation-delay:${i*.06}s">${t}</span>`).join('');
+}
+
+// ═══════════════════════════════
+//  HOW-TO STEPS (plain language)
+// ═══════════════════════════════
+function buildPrefixSteps(ast, infixStr){
+  const pre = toPrefix(ast);
+  const lPre = toPrefix(ast.left).join(' ');
+  const rPre = toPrefix(ast.right).join(' ');
+  return [
+    `Start with the infix expression: <b>${infixStr}</b>`,
+    `Find the <b>root operator</b> — the one evaluated last (outermost / lowest precedence): <b>${ast.val}</b>`,
+    `In Prefix, the root operator is written <b>first</b>: <b>${ast.val}</b>`,
+    `Recursively apply the same rule to the <b>left subtree</b> → <b>${lPre}</b>`,
+    `Then apply it to the <b>right subtree</b> → <b>${rPre}</b>`,
+    `Concatenate: operator + left + right = <b>${pre.join(' ')}</b>`
+  ];
+}
+function buildPostfixSteps(ast, infixStr){
+  const post = toPostfix(ast);
+  const lPost = toPostfix(ast.left).join(' ');
+  const rPost = toPostfix(ast.right).join(' ');
+  return [
+    `Start with the infix expression: <b>${infixStr}</b>`,
+    `Find the <b>root operator</b> — the one evaluated last: <b>${ast.val}</b>`,
+    `In Postfix, the root operator is written <b>last</b>`,
+    `Recursively apply to the <b>left subtree</b> first → <b>${lPost}</b>`,
+    `Then apply to the <b>right subtree</b> → <b>${rPost}</b>`,
+    `Concatenate: left + right + operator = <b>${post.join(' ')}</b>`
+  ];
+}
+function renderSteps(steps, id, color){
+  document.getElementById(id).innerHTML = steps.map((s,i)=>`
+    <div class="how-step" style="animation-delay:${i*.05}s">
+      <span class="how-arrow" style="color:${color}">${i+1}.</span>
+      <span>${s}</span>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════
+//  TREE LAYOUT  (in-order x, depth y)
+// ═══════════════════════════════
+function assignCoords(node, counter={v:0}, depth=0){
+  if(!node) return;
+  assignCoords(node.left,  counter, depth+1);
+  node._x = counter.v++;
+  node._y = depth;
+  assignCoords(node.right, counter, depth+1);
+}
+function collectNodes(node, arr=[]){
+  if(!node) return arr;
+  arr.push(node); collectNodes(node.left,arr); collectNodes(node.right,arr);
+  return arr;
+}
+function layoutTree(ast){
+  const a = JSON.parse(JSON.stringify(ast));
+  assignCoords(a);
+  const nodes = collectNodes(a);
+  const minX  = Math.min(...nodes.map(n=>n._x));
+  nodes.forEach(n=>n._x-=minX);
+  return { root:a, nodes,
+    maxX: Math.max(...nodes.map(n=>n._x)),
+    maxY: Math.max(...nodes.map(n=>n._y)) };
+}
+
+// ═══════════════════════════════
+//  BINARY EXPRESSION TREE SVG
+// ═══════════════════════════════
+const ER=26, EHG=72, EVG=68;
+
+function drawExprTree(ast){
+  const {root,maxX,maxY} = layoutTree(ast);
+  const px = n => n._x*EHG + 38;
+  const py = n => n._y*EVG + 42;
+  const W  = (maxX+1)*EHG + 40;
+  const H  = (maxY+1)*EVG + 50;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+
+  (function edges(n){
+    if(!n) return;
+    if(n.left){
+      s += `<line class="e-edge" x1="${px(n)}" y1="${py(n)}" x2="${px(n.left)}"  y2="${py(n.left)}"/>`;
+      const mx=(px(n)+px(n.left))/2,  my=(py(n)+py(n.left))/2;
+      s += `<text class="e-lbl" x="${mx-10}" y="${my-5}">L</text>`;
+      edges(n.left);
+    }
+    if(n.right){
+      s += `<line class="e-edge" x1="${px(n)}" y1="${py(n)}" x2="${px(n.right)}" y2="${py(n.right)}"/>`;
+      const mx=(px(n)+px(n.right))/2, my=(py(n)+py(n.right))/2;
+      s += `<text class="e-lbl" x="${mx+4}" y="${my-5}">R</text>`;
+      edges(n.right);
+    }
+  })(root);
+
+  (function nds(n){
+    if(!n) return;
+    const x=px(n), y=py(n);
+    if(n.type==='op'){
+      s += `<circle class="e-op-c" cx="${x}" cy="${y}" r="${ER}"/>`;
+      s += `<text class="e-op-t" x="${x}" y="${y+5}" text-anchor="middle">${n.val}</text>`;
+    } else {
+      s += `<circle class="e-num-c" cx="${x}" cy="${y}" r="${ER-2}"/>`;
+      s += `<text class="e-num-t" x="${x}" y="${y+5}" text-anchor="middle">${n.val}</text>`;
+    }
+    nds(n.left); nds(n.right);
+  })(root);
+
+  return s + `</svg>`;
+}
+
+// ═══════════════════════════════
+//  SYNTAX TREE SVG
+// ═══════════════════════════════
+const SW=58, SH=30, SHG=88, SVG_=68;
+
+function drawSynTree(ast){
+  const {root,maxX,maxY} = layoutTree(ast);
+  const px = n => n._x*SHG + 46;
+  const py = n => n._y*SVG_ + 42;
+  const W  = (maxX+1)*SHG + 52;
+  const H  = (maxY+1)*SVG_ + 58;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+
+  (function edges(n){
+    if(!n) return;
+    if(n.left){
+      s += `<line class="s-edge" x1="${px(n)}" y1="${py(n)+SH/2}" x2="${px(n.left)}"  y2="${py(n.left)-SH/2}"/>`;
+      edges(n.left);
+    }
+    if(n.right){
+      s += `<line class="s-edge" x1="${px(n)}" y1="${py(n)+SH/2}" x2="${px(n.right)}" y2="${py(n.right)-SH/2}"/>`;
+      edges(n.right);
+    }
+  })(root);
+
+  (function nds(n){
+    if(!n) return;
+    const rx=px(n)-SW/2, ry=py(n)-SH/2;
+    if(n.type==='op'){
+      s += `<rect x="${rx}" y="${ry}" width="${SW}" height="${SH}" rx="4" ry="4" fill="#e05c6b"/>`;
+      s += `<text class="s-op-t"  x="${px(n)}" y="${py(n)+5}" text-anchor="middle">${n.val}</text>`;
+      s += `<text class="s-sub-t" x="${px(n)}" y="${ry-5}"    text-anchor="middle">BinaryExpr</text>`;
+    } else {
+      s += `<rect x="${rx}" y="${ry}" width="${SW}" height="${SH}" rx="4" ry="4" fill="#1e2130" stroke="#5b9cf6" stroke-width="1.8"/>`;
+      s += `<text class="s-num-t" x="${px(n)}" y="${py(n)+5}" text-anchor="middle">${n.val}</text>`;
+      s += `<text class="s-sub-t" x="${px(n)}" y="${ry-5}"    text-anchor="middle">NumLiteral</text>`;
+    }
+    nds(n.left); nds(n.right);
+  })(root);
+
+  return s + `</svg>`;
+}
+
+// ═══════════════════════════════
+//  MAIN GENERATE
+// ═══════════════════════════════
+function generate(){
+  const complexity = document.getElementById('complexity').value;
+  const ast        = makeAST(complexity);
+  const infixStr   = toInfix(ast);
+  const pre        = toPrefix(ast);
+  const post       = toPostfix(ast);
+  const inord      = toInorder(ast);
+
+  // Step 1 – Infix
+  document.getElementById('infixBox').innerHTML = tokInfix(infixStr);
+
+  // Step 2 – Prefix / Postfix + how-to
+  document.getElementById('prefVal').innerHTML  = tokSpans(pre);
+  document.getElementById('postVal').innerHTML  = tokSpans(post);
+  renderSteps(buildPrefixSteps(ast, infixStr),  'preSteps',  'var(--red)');
+  renderSteps(buildPostfixSteps(ast, infixStr), 'postSteps', 'var(--green)');
+
+  // Step 3 – Syntax Tree (FIRST)
+  document.getElementById('synWrap').innerHTML  = drawSynTree(ast);
+
+  // Step 4 – Binary Expression Tree
+  document.getElementById('exprWrap').innerHTML = drawExprTree(ast);
+
+  // Step 5 – Traversals
+  document.getElementById('travPre').innerHTML  = travToks(pre);
+  document.getElementById('travIn').innerHTML   = travToks(inord);
+  document.getElementById('travPost').innerHTML = travToks(post);
+}
+
+window.onload = generate;
+</script>
+</body>
+</html>
